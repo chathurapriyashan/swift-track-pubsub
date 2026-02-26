@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.12-management
+    container_name: switflogistic_rabbitmq
+    ports:
+      - "5672:5672"    # AMQP port
+      - "15672:15672"  # Management UI
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+      RABBITMQ_DEFAULT_VHOST: /
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pubsub_network
+
+  pubsub-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: switflogistic_pubsub
+    ports:
+      - "3008:3008"
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      SERVER_PORT: 3008
+      NODE_ENV: development
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - pubsub_network
+    volumes:
+      - .:/app
+    command: npm run dev
+
+volumes:
+  rabbitmq_data:
+    driver: local
+
+networks:
+  pubsub_network:
+    driver: bridge

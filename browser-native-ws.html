@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PubSub Browser Client - Native WebSocket</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 8px 8px 0 0;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        
+        .status {
+            display: flex;
+            gap: 20px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ff6b6b;
+        }
+        
+        .status-badge.connected {
+            background: #51cf66;
+        }
+        
+        .setup-section {
+            background: white;
+            padding: 30px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        label {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+            font-size: 14px;
+        }
+        
+        input, select {
+            padding: 10px 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 4px;
+            font-size: 14px;
+            font-family: inherit;
+            transition: border-color 0.2s;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        button {
+            padding: 12px 24px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        button:hover:not(:disabled) {
+            background: #5568d3;
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .messages-section {
+            background: white;
+            padding: 30px;
+            border-radius: 0 0 8px 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .messages-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+            padding-bottom: 15px;
+        }
+        
+        .messages-header h2 {
+            color: #333;
+            font-size: 18px;
+        }
+        
+        .message-count {
+            background: #667eea;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .messages-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .message-item {
+            background: #f9f9f9;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            border-radius: 4px;
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        
+        .message-item small {
+            color: #999;
+            font-size: 12px;
+            display: block;
+            margin-top: 8px;
+        }
+        
+        .message-content {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 4px;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #999;
+        }
+        
+        .clients-section {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .clients-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .client-card {
+            background: #f9f9f9;
+            border: 2px solid #e0e0e0;
+            padding: 15px;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+        
+        .client-card .client-id {
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 8px;
+        }
+        
+        .client-card small {
+            color: #999;
+            display: block;
+            line-height: 1.6;
+        }
+        
+        .alert {
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            display: none;
+        }
+        
+        .alert.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+        
+        .alert.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+
+        .server-info {
+            background: #f0f0f0;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            font-size: 13px;
+            color: #666;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔌 PubSub Client - Native WebSocket</h1>
+            <div class="server-info">
+                WebSocket URL: <strong>ws://localhost:3008/register</strong>
+            </div>
+            <div class="status">
+                <div class="status-item">
+                    <span class="status-badge" id="connectionStatus"></span>
+                    <span id="connectionText">Disconnected</span>
+                </div>
+                <div class="status-item" id="registrationStatus" style="display: none;">
+                    <span class="status-badge connected"></span>
+                    <span id="registrationText">Not Registered</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="setup-section">
+            <div class="form-group">
+                <label for="userId">User ID</label>
+                <input type="number" id="userId" placeholder="Enter user ID" value="1" min="1">
+            </div>
+            <div class="form-group">
+                <label for="userType">Client Type</label>
+                <select id="userType">
+                    <option value="driver">Driver</option>
+                    <option value="client">Client</option>
+                    <option value="warehouse">Warehouse</option>
+                </select>
+            </div>
+            <button id="registerBtn" onclick="connectAndRegister()">Connect & Register</button>
+            <button id="disconnectBtn" onclick="disconnectClient()" disabled style="background: #ff6b6b;">Disconnect</button>
+        </div>
+        
+        <div id="alertBox" class="alert"></div>
+        
+        <div class="clients-section">
+            <h2>👥 Connected Clients</h2>
+            <div class="clients-list" id="clientsList">
+                <div class="empty-state">No clients connected yet</div>
+            </div>
+        </div>
+        
+        <div class="messages-section">
+            <div class="messages-header">
+                <h2>📨 Received Messages</h2>
+                <span class="message-count" id="messageCount">0</span>
+            </div>
+            <div class="messages-list" id="messagesList">
+                <div class="empty-state">Waiting for messages...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        const messages = [];
+
+        function showAlert(message, type = 'success') {
+            const alertBox = document.getElementById('alertBox');
+            alertBox.textContent = message;
+            alertBox.className = `alert ${type}`;
+            setTimeout(() => {
+                alertBox.className = 'alert';
+            }, 5000);
+        }
+
+        function updateConnectionStatus(connected) {
+            const badge = document.getElementById('connectionStatus');
+            const text = document.getElementById('connectionText');
+            
+            if (connected) {
+                badge.classList.add('connected');
+                text.textContent = 'Connected';
+            } else {
+                badge.classList.remove('connected');
+                text.textContent = 'Disconnected';
+            }
+        }
+
+        function updateRegistrationStatus(registered, clientId = null) {
+            const status = document.getElementById('registrationStatus');
+            const text = document.getElementById('registrationText');
+            
+            if (registered) {
+                status.style.display = 'flex';
+                text.textContent = `Registered as ${clientId}`;
+                document.getElementById('registerBtn').disabled = true;
+                document.getElementById('disconnectBtn').disabled = false;
+            } else {
+                status.style.display = 'none';
+                text.textContent = 'Not Registered';
+                document.getElementById('registerBtn').disabled = false;
+                document.getElementById('disconnectBtn').disabled = true;
+            }
+        }
+
+        function connectAndRegister() {
+            const userId = parseInt(document.getElementById('userId').value);
+            const clientType = document.getElementById('userType').value;
+
+            if (!userId || !clientType) {
+                showAlert('Please enter user ID and select type', 'error');
+                return;
+            }
+
+            if (ws) {
+                disconnectClient();
+            }
+
+            const SERVER_URL = 'ws://localhost:3008/register';
+            console.log(`🔌 Connecting to ${SERVER_URL}`);
+
+            ws = new WebSocket(SERVER_URL);
+
+            ws.onopen = () => {
+                console.log('✓ WebSocket connected');
+                updateConnectionStatus(true);
+                showAlert('Connected to server', 'success');
+
+                // Send registration message
+                console.log(`📝 Registering as ${clientType} #${userId}...`);
+                ws.send(JSON.stringify({
+                    type: 'register',
+                    userId: userId,
+                    clientType: clientType
+                }));
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const message = JSON.parse(event.data);
+                    console.log('📬 Received:', message.type, message);
+
+                    if (message.type === 'registered') {
+                        updateRegistrationStatus(true, message.data.clientId);
+                        showAlert(`Registered successfully as ${message.data.clientId}`, 'success');
+                    } 
+                    else if (message.type === 'register_error') {
+                        showAlert(`Registration failed: ${message.message}`, 'error');
+                        ws.close();
+                    } 
+                    else if (message.type === 'message') {
+                        messages.unshift(message.data);
+                        document.getElementById('messageCount').textContent = messages.length;
+                        renderMessages();
+                    } 
+                    else if (message.type === 'clients_updated') {
+                        renderClients(message.data.clients);
+                    }
+                    else if (message.type === 'error') {
+                        showAlert(`Error: ${message.message}`, 'error');
+                    }
+                } catch (error) {
+                    console.error('Error parsing message:', error, event.data);
+                }
+            };
+
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                const msg = error.message || 'Connection error. Is server running on port 3008?';
+                showAlert(msg, 'error');
+            };
+
+            ws.onclose = () => {
+                console.log('✗ WebSocket closed');
+                updateConnectionStatus(false);
+                updateRegistrationStatus(false);
+                showAlert('Disconnected from server', 'error');
+                ws = null;
+            };
+        }
+
+        function disconnectClient() {
+            if (ws) {
+                ws.close();
+                messages.length = 0;
+                document.getElementById('messageCount').textContent = '0';
+                renderMessages();
+                renderClients([]);
+                updateRegistrationStatus(false);
+            }
+        }
+
+        function renderMessages() {
+            const messagesList = document.getElementById('messagesList');
+            
+            if (messages.length === 0) {
+                messagesList.innerHTML = '<div class="empty-state">Waiting for messages...</div>';
+                return;
+            }
+
+            messagesList.innerHTML = messages.map(msg => `
+                <div class="message-item">
+                    <div class="message-content">${msg.message}</div>
+                    <small>ID: ${msg.messageId}</small>
+                    <small>From: ${msg.from} → ${msg.type} #${msg.to}</small>
+                    <small>Time: ${new Date(msg.timestamp).toLocaleString()}</small>
+                </div>
+            `).join('');
+        }
+
+        function renderClients(clients) {
+            const clientsList = document.getElementById('clientsList');
+            
+            if (!clients || clients.length === 0) {
+                clientsList.innerHTML = '<div class="empty-state">No clients connected yet</div>';
+                return;
+            }
+
+            clientsList.innerHTML = clients.map(client => `
+                <div class="client-card">
+                    <div class="client-id">${client.clientId}</div>
+                    <small>Type: ${client.type}</small>
+                    <small>User ID: ${client.userId}</small>
+                    <small>Reg: ${new Date(client.registeredAt).toLocaleTimeString()}</small>
+                </div>
+            `).join('');
+        }
+
+        // Auto-connect on startup
+        window.addEventListener('load', () => {
+            updateConnectionStatus(false);
+            updateRegistrationStatus(false);
+        });
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (ws) {
+                ws.close();
+            }
+        });
+    </script>
+</body>
+</html>

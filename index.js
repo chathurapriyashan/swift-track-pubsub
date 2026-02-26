@@ -291,10 +291,24 @@ function handleRegisterConnection(ws, req) {
 
 // GET / - Show API information
 app.get('/', (req, res) => {
+  const status = {
+    server: 'running',
+    rabbitmq: connection ? 'connected' : 'disconnected',
+    connectedClients: Array.from(connectedClients.entries()).map(([clientId, data]) => ({
+      clientId,
+      userId: data.userId,
+      type: data.type,
+      registeredAt: data.registeredAt,
+      isConnected: data.ws && data.ws.readyState === WebSocket.OPEN
+    })),
+    totalConnected: connectedClients.size
+  };
+
   res.status(200).json({
     service: 'PubSub Server with Native WebSocket',
     version: '1.0.0',
-    status: 'running',
+    timestamp: new Date().toISOString(),
+    pubsub_status: status,
     websocket: {
       url: `ws://localhost:${SERVER_PORT}/register`,
       protocol: 'WebSocket (native)',
@@ -302,10 +316,10 @@ app.get('/', (req, res) => {
       example: 'new WebSocket("ws://localhost:3008/register")'
     },
     http_endpoints: {
-      info: 'GET /',
+      root: 'GET / (this endpoint - returns status + info)',
       publish: 'POST /publish',
-      status: 'GET /status',
-      health: 'GET /health'
+      status: 'GET /status (detailed status)',
+      health: 'GET /health (health check)'
     },
     websocket_messages: {
       client_to_server: {
@@ -496,7 +510,7 @@ async function startServer() {
     }
 
     // Start HTTP and WebSocket server
-    server.listen(SERVER_PORT, () => {
+    server.listen(SERVER_PORT, '0.0.0.0',() => {
       console.log(`\n🚀 PubSub Server running on port ${SERVER_PORT}`);
       console.log(`� WebSocket: ws://localhost:${SERVER_PORT}/register`);
       console.log(`📦 RabbitMQ: ${RABBITMQ_URL}`);

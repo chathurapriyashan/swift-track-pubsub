@@ -11,7 +11,7 @@
 const http = require('http');
 
 // Configuration
-const SERVER_HOST = 'localhost';
+const SERVER_HOST = '0.0.0.0';
 const SERVER_PORT = 3008;
 
 /**
